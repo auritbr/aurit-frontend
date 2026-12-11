@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   FileText,
   Target,
@@ -267,6 +272,9 @@ export default function ProjetoForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const duplicarId = id ? null : searchParams.get("duplicar");
+  const projetoOrigemId = id ?? duplicarId;
 
   const visualizando = !!id && !location.pathname.endsWith("/editar");
   const editando = !!id && location.pathname.endsWith("/editar");
@@ -327,8 +335,10 @@ export default function ProjetoForm() {
           await Promise.all([
             getOrganizacoes(),
             getColaboradores(),
-            id ? getProjetoById(Number(id)) : Promise.resolve(null),
-            id ? getProjetos() : Promise.resolve([]),
+            projetoOrigemId
+              ? getProjetoById(Number(projetoOrigemId))
+              : Promise.resolve(null),
+            projetoOrigemId ? getProjetos() : Promise.resolve([]),
           ]);
 
         if (!active) return;
@@ -338,8 +348,9 @@ export default function ProjetoForm() {
 
         if (projetoData) {
           const projetoFallback =
-            projetosData.find((projeto) => Number(projeto.id) === Number(id)) ??
-            null;
+            projetosData.find(
+              (projeto) => projeto.id === Number(projetoOrigemId),
+            ) ?? null;
 
           const formData = projetoToForm(
             projetoData,
@@ -355,14 +366,26 @@ export default function ProjetoForm() {
               ? String(organizacoesData[0].id)
               : "");
 
-          setExistingProjeto({
-            ...projetoData,
-            organizacaoId: organizacaoId ? Number(organizacaoId) : null,
-          });
+          setExistingProjeto(
+            duplicarId
+              ? null
+              : {
+                  ...projetoData,
+                  organizacaoId: organizacaoId ? Number(organizacaoId) : null,
+                },
+          );
 
           setForm({
             ...formData,
             organizacaoId,
+            nomeProjeto: duplicarId
+              ? `${formData.nomeProjeto} (cópia)`
+              : formData.nomeProjeto,
+            objetivos: duplicarId
+              ? formData.objetivos.map(({ objetivoEspecifico }) => ({
+                  objetivoEspecifico,
+                }))
+              : formData.objetivos,
           });
         } else {
           setExistingProjeto(null);
@@ -376,6 +399,7 @@ export default function ProjetoForm() {
           });
         }
       } catch (error) {
+        if (!active) return;
         toast.error(
           error instanceof Error
             ? error.message
@@ -393,7 +417,7 @@ export default function ProjetoForm() {
     return () => {
       active = false;
     };
-  }, [id, navigate]);
+  }, [duplicarId, navigate, projetoOrigemId]);
 
   const colaboradoresOptions = useMemo(
     () => colaboradores.map((c) => String(c.id)),
@@ -539,7 +563,7 @@ export default function ProjetoForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (visualizando) return;
+    if (bloqueado) return;
 
     const formComOrganizacao = getFormComOrganizacao();
 
@@ -585,7 +609,11 @@ export default function ProjetoForm() {
         await createProjeto(payload);
         confirmarImportacaoSalva();
         salvarProximaAcaoProjeto();
-        toast.success("Projeto cadastrado com sucesso.");
+        toast.success(
+          duplicarId
+            ? "Projeto duplicado com sucesso."
+            : "Projeto cadastrado com sucesso.",
+        );
       }
 
       navigate("/projetos");
@@ -607,7 +635,7 @@ export default function ProjetoForm() {
         <BackButton to="/projetos" />
 
         <PageTitle
-          title={visualizando ? "Projetos" : editando ? "Projetos" : "Projetos"}
+          title={duplicarId ? "Duplicar projeto" : "Projetos"}
           tooltip="Nesta página são cadastrados e acompanhados os projetos da organização, com informações sobre identificação, proposta, objetivos, público-alvo, acessibilidade, local e período de execução, situação atual, organização responsável e equipe envolvida. Esses dados apoiam o planejamento, a execução, o acompanhamento e a prestação de contas dos projetos."
           actions={
             visualizando ? undefined : (
@@ -1045,7 +1073,7 @@ export default function ProjetoForm() {
                 type="submit"
                 variant="glassPrimary"
                 className="h-9 px-5"
-                disabled={saving}
+                disabled={bloqueado}
               >
                 {saving ? "Salvando..." : "Salvar"}
               </Button>

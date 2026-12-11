@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ClipboardList,
+  Copy,
   FileDown,
   Loader2,
   Plus,
@@ -944,6 +945,15 @@ export default function Projetos() {
                                   : undefined
                               }
                               extraItems={[
+                                ...(podeCriar
+                                  ? [
+                                      {
+                                        label: "Duplicar",
+                                        to: `/projetos/novo?duplicar=${item.id}`,
+                                        icon: Copy,
+                                      },
+                                    ]
+                                  : []),
                                 {
                                   label: "Plano de Trabalho",
                                   to: `/projetos/${item.id}/plano-trabalho`,
