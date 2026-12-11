@@ -163,6 +163,7 @@ export interface TurmaDTO {
     nome?: string | null;
   } | null;
 
+  equipeResponsavel?: string | null;
   colaboradoresIds?: Array<number | string> | null;
   colaboradores?: Array<{
     id?: number | string | null;
@@ -192,6 +193,7 @@ export interface Turma {
   nivelTurma: string;
   atividadeId: string;
   atividadeNome?: string;
+  equipeResponsavel: string;
   colaboradoresIds: string[];
   colaboradoresNomes: string[];
   integrantesIds: string[];
@@ -320,6 +322,7 @@ export function mapTurma(dto: TurmaDTO): Turma {
     nivelTurma: dto.nivelTurma ?? "",
     atividadeId,
     atividadeNome: pickText(dto.atividade?.nomeAtividade, dto.atividade?.nome),
+    equipeResponsavel: pickText(dto.equipeResponsavel),
     colaboradoresIds: extractColaboradoresIds(dto),
     colaboradoresNomes: extractColaboradoresNomes(dto),
     integrantesIds: extractIntegrantesIds(dto),

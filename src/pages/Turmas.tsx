@@ -125,7 +125,7 @@ const emptyFiltros: TurmasFiltros = {
 const sortByOptions: Array<{ value: SortBy; label: string }> = [
   { value: "nome", label: "Nome da turma" },
   { value: "atividade", label: "Atividade" },
-  { value: "colaboradores", label: "Responsáveis" },
+  { value: "colaboradores", label: "Colaboradores" },
   { value: "status", label: "Situação" },
   { value: "dia", label: "Dia da atividade" },
   { value: "nivel", label: "Nível" },
@@ -275,10 +275,9 @@ export default function Turmas() {
       const turma = mapTurma(row);
       return {
         ...turma,
-        colaboradoresNomes: [
-          ...turma.colaboradoresNomes,
-          ...turma.integrantesNomes,
-        ],
+        equipeResponsavel:
+          turma.equipeResponsavel ||
+          [...turma.colaboradoresNomes, ...turma.integrantesNomes].join(", "),
       };
     },
   );
@@ -365,19 +364,21 @@ export default function Turmas() {
             turma.atividadeNome ||
             atividadesMap.get(String(turma.atividadeId)) ||
             "—",
-          colaboradoresNomes: [
-            ...(turma.colaboradoresNomes.length > 0
-              ? turma.colaboradoresNomes
-              : turma.colaboradoresIds.map(
-                  (id) => equipeMap.get(String(id)) ?? `Colaborador ${id}`,
-                )),
-            ...(turma.integrantesNomes.length > 0
-              ? turma.integrantesNomes
-              : turma.integrantesIds.map(
-                  (id) =>
-                    equipeMap.get(`integrante:${id}`) ?? `Integrante ${id}`,
-                )),
-          ],
+          equipeResponsavel:
+            turma.equipeResponsavel ||
+            [
+              ...(turma.colaboradoresNomes.length > 0
+                ? turma.colaboradoresNomes
+                : turma.colaboradoresIds.map(
+                    (id) => equipeMap.get(String(id)) ?? `Colaborador ${id}`,
+                  )),
+              ...(turma.integrantesNomes.length > 0
+                ? turma.integrantesNomes
+                : turma.integrantesIds.map(
+                    (id) =>
+                      equipeMap.get(`integrante:${id}`) ?? `Integrante ${id}`,
+                  )),
+            ].join(", "),
         })),
       );
     } catch (error) {
@@ -429,9 +430,7 @@ export default function Turmas() {
         return false;
       if (
         responsavel &&
-        !turma.colaboradoresNomes.some((nomeColaborador) =>
-          normalize(nomeColaborador).includes(responsavel),
-        )
+        !normalize(turma.equipeResponsavel).includes(responsavel)
       )
         return false;
       if (filtros.situacao.length && !filtros.situacao.includes(turma.status))
@@ -451,7 +450,7 @@ export default function Turmas() {
         case "atividade":
           return turma.atividadeNome ?? "";
         case "colaboradores":
-          return turma.colaboradoresNomes.join(", ");
+          return turma.equipeResponsavel;
         case "status":
           return statusTurmaLabel(turma.status);
         case "dia":
@@ -540,7 +539,7 @@ export default function Turmas() {
     };
     textFilter("nome", "Nome da turma");
     textFilter("atividade", "Atividade");
-    textFilter("responsavel", "Responsável");
+    textFilter("responsavel", "Colaboradores");
     const listFilter = (
       key: "situacao" | "periodo",
       label: string,
@@ -634,7 +633,7 @@ export default function Turmas() {
     { header: "Horário de término", key: "horarioFim" },
     { header: "Vagas", key: "quantidadeVagas" },
     { header: "Situação", key: "statusLabel" },
-    { header: "Colaboradores", key: "colaboradoresLabel" },
+    { header: "Colaboradores", key: "equipeResponsavel" },
   ];
 
   const getExportData = async () =>
@@ -646,7 +645,6 @@ export default function Turmas() {
         horarioFim: finsTurmaTexto(turma),
         nivelLabel: nivelTurmaLabel(turma.nivelTurma),
         statusLabel: statusTurmaLabel(turma.status),
-        colaboradoresLabel: turma.colaboradoresNomes.join(", "),
       }),
     );
 
@@ -729,10 +727,10 @@ export default function Turmas() {
                 />
                 <TextFilter
                   id="filtroResponsavel"
-                  label="Responsável"
+                  label="Colaboradores"
                   value={draft.responsavel}
                   onChange={(value) => setDraftField("responsavel", value)}
-                  placeholder="Digite o nome do responsável"
+                  placeholder="Digite o nome de um colaborador"
                   className={inputClass}
                 />
                 <div>
@@ -934,14 +932,13 @@ export default function Turmas() {
                           dir={filtros.sortDir}
                           onSort={toggleSort}
                         >
-                          Responsáveis
+                          Colaboradores
                         </SortableTh>
                       </tr>
                     </thead>
                     <tbody>
                       {paginated.map((turma) => {
-                        const colaboradoresTexto =
-                          turma.colaboradoresNomes.join(", ");
+                        const equipeTexto = turma.equipeResponsavel;
                         return (
                           <tr
                             key={turma.id}
@@ -1014,9 +1011,9 @@ export default function Turmas() {
                               />
                             </td>
                             <td className="whitespace-nowrap px-6 py-2.5">
-                              {colaboradoresTexto ? (
-                                <TableCellText text={colaboradoresTexto} muted>
-                                  {colaboradoresTexto}
+                              {equipeTexto ? (
+                                <TableCellText text={equipeTexto} muted>
+                                  {equipeTexto}
                                 </TableCellText>
                               ) : (
                                 <span className="text-[13px] text-muted-foreground/60">
